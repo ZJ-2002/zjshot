@@ -32,7 +32,7 @@ arboard = "3.3"
 
 # Image processing
 image = "0.25"
-imageproc = "0.24"
+imageproc = "0.26"
 
 # Input simulation for scrolling screenshots
 enigo = "0.2"
