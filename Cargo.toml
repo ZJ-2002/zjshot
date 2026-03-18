@@ -132,7 +132,7 @@ debug = false
 # 开发依赖（测试用）
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = "0.11"
-zbus = "4.0"
+zbus = "5.14"
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
