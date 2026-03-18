@@ -1,0 +1,145 @@
+[package]
+name = "zjshot"
+version = "0.1.0"
+edition = "2021"
+description = "A lightweight, fast screenshot tool for Linux and Windows"
+authors = ["zjshot"]
+license = "MIT"
+
+[lib]
+name = "zjshot"
+path = "src/lib.rs"
+crate-type = ["lib", "staticlib"]
+
+[[bin]]
+name = "zjshot"
+path = "src/main.rs"
+
+[dependencies]
+# GUI framework - lightweight immediate mode
+eframe = { version = "0.27", features = ["default"] }
+lazy_static = "1.4"
+egui = "0.27"
+
+# Global hotkey for shortcut support
+global-hotkey = "0.5"
+
+# Screenshot capture - cross platform
+xcap = "0.0.14"
+
+# Clipboard operations
+arboard = "3.3"
+
+# Image processing
+image = "0.25"
+imageproc = "0.24"
+
+# Input simulation for scrolling screenshots
+enigo = "0.2"
+
+# Video encoding dependencies
+gif = { version = "0.13", optional = true }
+tempfile = { version = "3.10", optional = true }
+
+# Async runtime
+tokio = { version = "1.0", features = ["rt-multi-thread", "time"] }
+
+# Lazy initialization
+once_cell = "1.19"
+
+# System tray support (optional, requires GTK3 on Linux)
+tray-icon = { version = "0.11", optional = true }
+
+# OCR Engine - ONNX Runtime
+ort = "2.0.0-rc.9"
+ndarray = "0.15"
+
+# Error handling
+anyhow = "1.0"
+
+# Logging
+log = "0.4"
+env_logger = "0.11"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Time
+time = "0.3"
+chrono = "0.4"
+
+# Text processing for smart filename
+regex = "1.10"
+
+# Configuration
+dirs = "5.0"
+
+# Random number generation
+rand = "0.8"
+
+# SQLite database
+rusqlite = { version = "0.30", features = ["bundled", "chrono"] }
+
+# URL encoding/decoding for portal file paths
+urlencoding = "2.1"
+
+# PipeWire support (optional)
+pipewire = { version = "0.9", optional = true }
+spa = { version = "0.5", optional = true }
+
+[features]
+default = []
+tray = ["tray-icon"]
+recording = ["gif", "tempfile"]
+pipewire = ["dep:pipewire", "dep:spa"]
+
+[profile.release]
+opt-level = "z"      # 优化体积（s=速度, z=体积）
+lto = true           # 链接时优化
+codegen-units = 1    # 减少编译单元，提高优化程度
+panic = "abort"      # 移除栈回溯支持，减小体积
+strip = true         # 剥离符号表
+debug = false        # 禁用调试信息
+incremental = false  # 禁用增量编译以获得更好优化
+
+# 开发配置（快速编译）
+[profile.dev]
+opt-level = 0        # 无优化，快速编译
+debug = true         # 启用调试信息
+incremental = true   # 启用增量编译
+
+# 测试配置
+[profile.test]
+opt-level = 1        # 轻度优化
+debug = true
+
+# 最小体积配置（极致优化）
+# 最小体积配置（极致优化）
+[profile.min-size]
+inherits = "release"
+opt-level = "z"
+lto = "fat"          # 全程序链接时优化
+panic = "abort"
+strip = true
+codegen-units = 1
+
+# 性能测试配置
+[profile.bench]
+opt-level = 3
+debug = false
+
+# 开发依赖（测试用）
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = "0.11"
+zbus = "4.0"
+
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+
+# Criterion 性能测试配置
+[[bench]]
+name = "benchmarks"
+harness = false
+
+
