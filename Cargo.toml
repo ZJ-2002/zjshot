@@ -48,7 +48,7 @@ tokio = { version = "1.0", features = ["rt-multi-thread", "time"] }
 once_cell = "1.19"
 
 # System tray support (optional, requires GTK3 on Linux)
-tray-icon = { version = "0.11", optional = true }
+tray-icon = { version = "0.21", optional = true }
 
 # OCR Engine - ONNX Runtime
 ort = "2.0.0-rc.9"
