@@ -1,0 +1,10 @@
+# Clippy 配置
+# 文档: https://doc.rust-lang.org/clippy/configuration.html
+
+# 设置一些 lint 的阈值
+cognitive-complexity-threshold = 30
+too-many-arguments-threshold = 8
+type-complexity-threshold = 250
+
+# 设置警告阈值
+single-char-binding-names-threshold = 5
