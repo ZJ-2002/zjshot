@@ -79,7 +79,7 @@ dirs = "5.0"
 rand = "0.8"
 
 # SQLite database
-rusqlite = { version = "0.30", features = ["bundled", "chrono"] }
+rusqlite = { version = "0.39", features = ["bundled", "chrono"] }
 
 # URL encoding/decoding for portal file paths
 urlencoding = "2.1"
