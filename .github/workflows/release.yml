@@ -1,0 +1,231 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - 'v*'  # 当推送 v1.0.0 这种标签时触发
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - '.github/workflows/**'
+  workflow_dispatch:  # 允许手动触发
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # 代码检查和测试
+  check:
+    name: Check & Test
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          key: ${{ runner.os }}-check
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config
+
+      - name: Check Formatting
+        run: cargo fmt -- --check
+
+      - name: Run Clippy
+        run: cargo clippy -- -D warnings
+
+      - name: Build Debug
+        run: cargo build --verbose
+
+      - name: Run Tests
+        run: cargo test --verbose
+
+  # 构建 Linux 版本
+  build-linux:
+    name: Build for Linux
+    runs-on: ubuntu-22.04
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          key: ${{ runner.os }}-release
+
+      - name: Install Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config upx-ucl
+
+      - name: Build Release
+        run: cargo build --release --verbose
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v2"
+
+      - name: Post Build (Strip & Compress)
+        run: |
+          cd target/release/
+          # 剥离符号表
+          strip zjshot
+          # UPX 压缩（可选，如果文件大小超过 10MB）
+          if [ $(stat -f%z zjshot 2>/dev/null || stat -c%s zjshot) -gt 10485760 ]; then
+            upx --best --lzma zjshot || echo "UPX compression failed, continuing..."
+          fi
+          # 创建发布目录
+          mkdir -p ../../release
+          cp zjshot ../../release/zjshot-linux-amd64
+          cd ../..
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zjshot-linux-amd64
+          path: release/zjshot-linux-amd64
+
+  # 构建 Windows 版本
+  build-windows:
+    name: Build for Windows
+    runs-on: windows-latest
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          key: ${{ runner.os }}-release
+
+      - name: Install Windows Dependencies
+        run: |
+          choco install upx
+          # 安装 vcpkg 依赖（如果需要）
+          # vcpkg install opencv4
+
+      - name: Build Release
+        run: cargo build --release --verbose
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64"
+
+      - name: Post Build (Strip & Compress)
+        shell: pwsh
+        run: |
+          cd target/release/
+          # 剥离符号表（Windows）
+          strip zjshot.exe
+          # UPX 压缩
+          if ((Get-Item zjshot.exe).Length -gt 10MB) {
+            upx --best --lzma zjshot.exe
+          }
+          # 创建发布目录
+          New-Item -ItemType Directory -Force -Path ../../release
+          Copy-Item zjshot.exe ../../release/zjshot-windows-amd64.exe
+          cd ../..
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zjshot-windows-amd64
+          path: release/zjshot-windows-amd64.exe
+
+  # 创建 GitHub Release
+  create-release:
+    name: Create GitHub Release
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download Linux Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: zjshot-linux-amd64
+          path: release/
+
+      - name: Download Windows Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: zjshot-windows-amd64
+          path: release/
+
+      - name: Make Linux Binary Executable
+        run: chmod +x release/zjshot-linux-amd64
+
+      - name: Calculate Checksums
+        run: |
+          cd release/
+          sha256sum zjshot-linux-amd64 > checksums.txt
+          sha256sum zjshot-windows-amd64.exe >> checksums.txt
+          cat checksums.txt
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            release/zjshot-linux-amd64
+            release/zjshot-windows-amd64.exe
+            release/checksums.txt
+          body: |
+            ## ZjShot Release ${{ github.ref_name }}
+            
+            ### 下载
+            - **Linux**: `zjshot-linux-amd64`
+            - **Windows**: `zjshot-windows-amd64.exe`
+            
+            ### 校验和
+            见 `checksums.txt` 文件
+            
+            ### 安装说明
+            
+            #### Linux
+            ```bash
+            chmod +x zjshot-linux-amd64
+            ./zjshot-linux-amd64
+            ```
+            
+            #### Windows
+            直接运行 `zjshot-windows-amd64.exe`
+            
+            ### 功能特性
+            - 全局快捷键截图 (Ctrl+Up/Down/Left/Right)
+            - 标注编辑系统
+            - 贴图功能
+            - OCR 文字识别
+            - 滚动截图
+            - 历史记录管理
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

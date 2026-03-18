@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # 格式检查
+  fmt:
+    name: Format Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt -- --check
+
+  # 代码检查
+  clippy:
+    name: Clippy Check
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config
+      - uses: swatinem/rust-cache@v2
+      - run: cargo clippy -- -D warnings
+
+  # 测试
+  test:
+    name: Run Tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config
+      - uses: swatinem/rust-cache@v2
+      - run: cargo test --verbose
+
+  # 构建检查
+  build:
+    name: Build Check
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config
+      - uses: swatinem/rust-cache@v2
+      - run: cargo build --verbose
+
+  # 文档构建
+  doc:
+    name: Build Documentation
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config
+      - uses: swatinem/rust-cache@v2
+      - run: cargo doc --no-deps
+
+  # 发布构建测试
+  build-release:
+    name: Test Release Build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwayland-dev libx11-dev libxkbcommon-dev \
+                                 libayatana-appindicator3-dev libdbus-1-dev \
+                                 libopencv-dev clang pkg-config
+      - uses: swatinem/rust-cache@v2
+      - run: cargo build --release --verbose
