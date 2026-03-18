@@ -19,7 +19,7 @@ path = "src/main.rs"
 # GUI framework - lightweight immediate mode
 eframe = { version = "0.27", features = ["default"] }
 lazy_static = "1.4"
-egui = "0.27"
+egui = "0.33"
 
 # Global hotkey for shortcut support
 global-hotkey = "0.5"
